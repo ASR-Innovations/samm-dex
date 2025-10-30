@@ -1,0 +1,19 @@
+
+> @solana/spl-type-length-value@0.1.0 build /Users/rohitprasad/Desktop/SAMM/spl-samm/libraries/type-length-value/js
+> tsc --build --verbose tsconfig.all.json
+
+2:59:25 PM - Projects in this build: 
+    * tsconfig.cjs.json
+    * tsconfig.esm.json
+    * tsconfig.all.json
+
+2:59:25 PM - Project 'tsconfig.cjs.json' is out of date because output file 'lib/cjs/errors.js' does not exist
+
+2:59:25 PM - Building project '/Users/rohitprasad/Desktop/SAMM/spl-samm/libraries/type-length-value/js/tsconfig.cjs.json'...
+
+
+> @solana/spl-type-length-value@0.1.0 postbuild /Users/rohitprasad/Desktop/SAMM/spl-samm/libraries/type-length-value/js
+> shx echo '{ "type": "commonjs" }' > lib/cjs/package.json
+
+sh: lib/cjs/package.json: No such file or directory
+ ELIFECYCLE  Command failed with exit code 1.

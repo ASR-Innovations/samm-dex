@@ -1,0 +1,156 @@
+================================================================================
+SAMM TOKEN SWAP - QUICK START
+================================================================================
+
+STATUS: ✓ PROGRAM BUILT & READY TO DEPLOY
+
+Program Location: target/deploy/spl_token_swap.so
+Program ID: 6QcjKRkeDfA1vQUMGc4eQUFoDTX7snoZZSA1N1SUdb4Z
+
+================================================================================
+IMMEDIATE NEXT STEPS
+================================================================================
+
+YOU NEED SOL TO DEPLOY!
+
+Your wallet: 3192e7asquzj5KwXgjer1CfWKGBK8Y5ECo3qWjsjNfVc
+Current balance: 0 SOL
+
+OPTION 1: Deploy to Devnet (FREE - for testing)
+------------------------------------------------
+1. Get devnet SOL: https://faucet.solana.com/
+2. Run: ./deploy-samm.sh devnet
+3. Test: ./test-samm.sh local
+
+OPTION 2: Deploy to Mainnet (COSTS ~3-5 SOL)
+---------------------------------------------
+1. Fund your wallet with 5 SOL
+2. Run: ./deploy-samm.sh mainnet
+3. Create pools and integrate
+
+================================================================================
+FASTEST PATH TO TEST (NO SOL NEEDED)
+================================================================================
+
+Test locally without deploying:
+
+1. Terminal 1 - Start validator:
+   $ solana-test-validator \
+       --bpf-program SwapsVeCiPHMUAtzQWZw7RjsKjgCjhwU55QGu4U1Szw \
+       target/deploy/spl_token_swap.so \
+       --reset
+
+2. Terminal 2 - Run tests:
+   $ cd token-swap/js
+   $ npm run test
+
+This proves SAMM works before spending any SOL!
+
+================================================================================
+WHAT IS SAMM?
+================================================================================
+
+SAMM = Stochastic Automated Market Maker
+
+Key Features:
+✓ Dynamic fees based on pool balance
+✓ Protects liquidity providers from impermanent loss
+✓ Fees increase when pool is imbalanced (0.25% → 1.25%)
+✓ Fees decrease when pool is balanced
+✓ Built on Solana's token-swap program
+
+Implementation:
+- token-swap/program/src/curve/fees.rs (calculate_fee_samm)
+- token-swap/program/src/curve/base.rs (swap_samm)
+- token-swap/program/src/processor.rs (process_swap_samm)
+
+================================================================================
+SCRIPTS AVAILABLE
+================================================================================
+
+./deploy-samm.sh [devnet|mainnet]
+  - Builds and deploys the program
+  - Checks balance and calculates costs
+  - Asks for confirmation before deploying
+
+./test-samm.sh [local|devnet|mainnet]
+  - Tests the program on different networks
+  - Local: starts validator and runs tests
+  - Devnet/Mainnet: guides you through testing
+
+cd token-swap/js && npm run create-pool
+  - Creates a new liquidity pool
+  - Mints test tokens
+  - Saves pool info to JSON
+
+cd token-swap/js && npm run test-swap <pool-file.json>
+  - Tests swaps on an existing pool
+  - Shows pool reserves and balances
+
+================================================================================
+FILES CREATED
+================================================================================
+
+Scripts:
+  ✓ deploy-samm.sh - Deployment automation
+  ✓ test-samm.sh - Testing automation
+  ✓ token-swap/js/scripts/create-pool.ts - Pool creation
+  ✓ token-swap/js/scripts/test-swap.ts - Swap testing
+
+Documentation:
+  ✓ DEPLOYMENT-GUIDE.txt - Complete deployment guide
+  ✓ QUICK-START.txt - This file
+
+Program:
+  ✓ target/deploy/spl_token_swap.so - Compiled program
+  ✓ target/deploy/spl_token_swap-keypair.json - Program keypair
+
+================================================================================
+RECOMMENDED WORKFLOW
+================================================================================
+
+1. TEST LOCALLY (5 minutes)
+   $ ./test-samm.sh local
+   ✓ Validates everything works
+
+2. DEPLOY TO DEVNET (10 minutes)
+   $ Get SOL from https://faucet.solana.com/
+   $ ./deploy-samm.sh devnet
+   $ cd token-swap/js && NETWORK=devnet npm run create-pool
+   ✓ Tests on real network with fake money
+
+3. DEPLOY TO MAINNET (when ready)
+   $ Fund wallet with 5 SOL
+   $ ./deploy-samm.sh mainnet
+   $ Create production pools
+   $ Integrate with frontend
+
+================================================================================
+NEED HELP?
+================================================================================
+
+Read: DEPLOYMENT-GUIDE.txt (comprehensive guide)
+Docs: https://spl.solana.com/token-swap
+Discord: https://discord.gg/solana
+
+================================================================================
+CURRENT STATUS SUMMARY
+================================================================================
+
+✓ SAMM program implemented and built
+✓ Deployment scripts created
+✓ Testing scripts created
+✓ Pool creation scripts ready
+✓ Documentation complete
+
+⏳ Need SOL to deploy (get from faucet or buy)
+⏳ Deploy to devnet for testing
+⏳ Deploy to mainnet for production
+⏳ Create pools
+⏳ Integrate with frontend
+
+================================================================================
+START HERE: ./test-samm.sh local
+================================================================================
+
+

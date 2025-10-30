@@ -31,5 +31,9 @@
     },
     "packageManager": "pnpm@8.14.3",
     "prettier": "@solana/prettier-config-solana",
-    "name": "solana-program-library"
+    "name": "solana-program-library",
+    "dependencies": {
+        "@solana/spl-token": "^0.4.7",
+        "@solana/web3.js": "^1.98.4"
+    }
 }

@@ -1,0 +1,13 @@
+
+> @solana/spl-name-service@0.2.1 build /Users/rohitprasad/Desktop/SAMM/spl-samm/name-service/js
+> tsc --build --verbose tsconfig.all.json
+
+2:59:25 PM - Projects in this build: 
+    * tsconfig.cjs.json
+    * tsconfig.esm.json
+    * tsconfig.all.json
+
+2:59:25 PM - Project 'tsconfig.cjs.json' is out of date because output file 'lib/cjs/bindings.js' does not exist
+
+2:59:25 PM - Building project '/Users/rohitprasad/Desktop/SAMM/spl-samm/name-service/js/tsconfig.cjs.json'...
+

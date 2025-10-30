@@ -1,0 +1,19 @@
+
+> @solana/spl-memo@0.2.4 build /Users/rohitprasad/Desktop/SAMM/spl-samm/memo/js
+> tsc --build --verbose tsconfig.all.json
+
+2:59:25 PM - Projects in this build: 
+    * tsconfig.cjs.json
+    * tsconfig.esm.json
+    * tsconfig.all.json
+
+2:59:25 PM - Project 'tsconfig.cjs.json' is out of date because output file 'lib/cjs/index.js' does not exist
+
+2:59:25 PM - Building project '/Users/rohitprasad/Desktop/SAMM/spl-samm/memo/js/tsconfig.cjs.json'...
+
+
+> @solana/spl-memo@0.2.4 postbuild /Users/rohitprasad/Desktop/SAMM/spl-samm/memo/js
+> shx echo '{ "type": "commonjs" }' > lib/cjs/package.json
+
+sh: lib/cjs/package.json: No such file or directory
+ ELIFECYCLE  Command failed with exit code 1.

@@ -37,6 +37,8 @@
     "build:program": "cargo build-sbf --manifest-path=../program/Cargo.toml",
     "test:js": "mocha test",
     "test": "start-server-and-test 'solana-test-validator --bpf-program SwapsVeCiPHMUAtzQWZw7RjsKjgCjhwU55QGu4U1Szw ../../target/deploy/spl_token_swap.so --reset --quiet' http://127.0.0.1:8899/health test:js",
+    "create-pool": "ts-node --project tsconfig.scripts.json scripts/create-pool.ts",
+    "test-swap": "ts-node --project tsconfig.scripts.json scripts/test-swap.ts",
     "lint": "npm run pretty && eslint --max-warnings 0 .",
     "lint:fix": "npm run pretty:fix && eslint . --fix",
     "pretty": "prettier --check '{*,**/*}.{ts,tsx,js,jsx,json}'",

@@ -1,0 +1,25 @@
+{
+  "network": "devnet",
+  "programId": "SwapsVeCiPHMUAtzQWZw7RjsKjgCjhwU55QGu4U1Szw",
+  "poolAddress": "7opjpjfRDmwfewswuGzJi7DHckGJQUDbBARYobEu7E93",
+  "authority": "5wEcQ8AfrRQZ9occ3hg1U22cDugrSJL6cHrwHiodnAtH",
+  "poolTokenMint": "FeWmZ5yUrAyn3ozjaQc9ow4eK5cYe2sJimx4cvg9FAQ4",
+  "feeAccount": "CeZ3ZidGWq3WYomhmiM1EQgwSiqrtYMs73itiSSiQeAh",
+  "tokenA": {
+    "mint": "35WvtseNHix9rSsn1vSRrLgfEarQXkcrJbywhpHGNbGp",
+    "account": "5a9Pfs5A2boPEakt186EqVYTJNazTRVYLj6Vf1kv2KJA",
+    "initialAmount": "1000000"
+  },
+  "tokenB": {
+    "mint": "GYfnz37ZHspsH8MzE5bMcWs5b5ps7PZyhuj9or5qhiTX",
+    "account": "EcwtHijBxYRdrqQu2CHzo5R1wib5vgn7YFKC6Pg6xov1",
+    "initialAmount": "1000000"
+  },
+  "fees": {
+    "tradeFee": "25/10000",
+    "ownerTradeFee": "5/10000",
+    "ownerWithdrawFee": "1/6",
+    "hostFee": "20/100"
+  },
+  "curveType": "ConstantProduct (SAMM)"
+}
