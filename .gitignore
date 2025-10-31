@@ -1,4 +1,10 @@
 
 target/
-node_modules
+node_modules/
 *.DS_Store
+test-ledger/
+.turbo/
+*.log
+deployment-data/
+scripts/test-results/
+scripts/deployment-data/

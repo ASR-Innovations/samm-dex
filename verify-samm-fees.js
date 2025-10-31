@@ -150,3 +150,4 @@ console.log('✓ Fee parameters from actual pool creation');
 console.log('✓ Calculations verified step by step');
 console.log('✓ Dynamic fee system confirmed working');
 
+

@@ -1,0 +1,402 @@
+name: Deploy SAMM Router Services
+
+on:
+  push:
+    branches:
+      - main
+      - production
+    paths:
+      - 'services/router/**'
+      - 'services/liquidity-router/**'
+      - '.github/workflows/deploy-router.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy-router-api:
+    name: Deploy Router API (Port 3000)
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+      
+      - name: Install dependencies
+        working-directory: ./services/router
+        run: npm ci
+      
+      - name: Build TypeScript
+        working-directory: ./services/router
+        run: npm run build
+      
+      - name: Create deployment package
+        run: |
+          mkdir -p deploy/router
+          cp -r services/router/dist deploy/router/
+          cp -r services/router/node_modules deploy/router/
+          cp services/router/package.json deploy/router/
+          cp deployment-data/12-pools-devnet-1761849195877.json deploy/router/
+          
+      - name: Create environment file
+        run: |
+          cat > deploy/router/.env << EOF
+          PORT=3000
+          RPC_ENDPOINT=https://api.devnet.solana.com
+          PROGRAM_ID=6QcjKRkeDfA1vQUMGc4eQUFoDTX7snoZZSA1N1SUdb4Z
+          REFRESH_INTERVAL=10000
+          C_THRESHOLD=0.1
+          ENABLE_CACHE=true
+          CACHE_TTL=30000
+          MAX_SHARDS_PER_PAIR=100
+          SKIP_INITIAL_DISCOVERY=false
+          EOF
+      
+      - name: Create PM2 ecosystem file
+        run: |
+          cat > deploy/router/ecosystem.config.js << EOF
+          module.exports = {
+            apps: [{
+              name: 'samm-router',
+              script: 'dist/index.js',
+              instances: 1,
+              autorestart: true,
+              watch: false,
+              max_memory_restart: '1G',
+              env: {
+                NODE_ENV: 'production',
+                PORT: 3000
+              }
+            }]
+          };
+          EOF
+      
+      - name: Deploy to server via rsync
+        uses: burnett01/rsync-deployments@5.2
+        with:
+          switches: -rltgoDzvO --delete
+          path: deploy/router/
+          remote_path: /opt/samm/router
+          remote_host: ${{ secrets.REMOTE_HOST || '209.38.123.139' }}
+          remote_user: ${{ secrets.REMOTE_USER || 'root' }}
+          remote_key: ${{ secrets.SSH_PRIVATE_KEY }}
+      
+      - name: Restart Router Service
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.REMOTE_HOST || '209.38.123.139' }}
+          username: ${{ secrets.REMOTE_USER || 'root' }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            cd /opt/samm/router
+            pm2 delete samm-router || true
+            pm2 start ecosystem.config.js
+            pm2 save
+            sleep 5
+            pm2 status samm-router
+            curl -f http://localhost:3000/api/health || exit 1
+            echo "✅ Router API deployed successfully on port 3000"
+
+  deploy-liquidity-api:
+    name: Deploy Liquidity API (Port 3001)
+    runs-on: ubuntu-latest
+    needs: deploy-router-api
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+      
+      - name: Create Liquidity API Server
+        run: |
+          mkdir -p deploy/liquidity-api/src
+          
+          # Copy liquidity router logic
+          cp services/liquidity-router/LiquidityRouter.ts deploy/liquidity-api/src/
+          
+          # Create main server file
+          cat > deploy/liquidity-api/src/index.ts << 'EOF'
+          import express from 'express';
+          import cors from 'cors';
+          import { Connection, PublicKey } from '@solana/web3.js';
+          import { LiquidityRouter } from './LiquidityRouter';
+          import * as dotenv from 'dotenv';
+          import fs from 'fs';
+          
+          dotenv.config();
+          
+          const app = express();
+          const PORT = parseInt(process.env.PORT || '3001');
+          const RPC_ENDPOINT = process.env.RPC_ENDPOINT || 'https://api.devnet.solana.com';
+          const PROGRAM_ID = process.env.PROGRAM_ID || '6QcjKRkeDfA1vQUMGc4eQUFoDTX7snoZZSA1N1SUdb4Z';
+          
+          app.use(cors());
+          app.use(express.json());
+          
+          const connection = new Connection(RPC_ENDPOINT, 'confirmed');
+          const programId = new PublicKey(PROGRAM_ID);
+          const liquidityRouter = new LiquidityRouter(connection, programId);
+          
+          // Load deployment data
+          const deploymentData = JSON.parse(
+            fs.readFileSync('./deployment-data.json', 'utf8')
+          );
+          
+          // Health check
+          app.get('/api/health', (req, res) => {
+            res.json({
+              status: 'healthy',
+              service: 'liquidity-api',
+              timestamp: new Date().toISOString(),
+              poolsLoaded: deploymentData.pools.length,
+            });
+          });
+          
+          // Get liquidity distribution
+          app.get('/api/liquidity/distribution/:tokenA/:tokenB', async (req, res) => {
+            try {
+              const { tokenA, tokenB } = req.params;
+              const shards = deploymentData.pools.filter(
+                (p: any) => p.tokenA === tokenA && p.tokenB === tokenB
+              );
+              
+              const distribution = await liquidityRouter.getLiquidityDistribution(
+                { tokenA: new PublicKey(tokenA), tokenB: new PublicKey(tokenB) },
+                shards
+              );
+              
+              res.json({ success: true, distribution });
+            } catch (error: any) {
+              res.status(500).json({ success: false, error: error.message });
+            }
+          });
+          
+          // Get liquidity routing recommendation
+          app.post('/api/liquidity/route', async (req, res) => {
+            try {
+              const { tokenA, tokenB, depositAmount } = req.body;
+              
+              if (!tokenA || !tokenB || !depositAmount) {
+                return res.status(400).json({
+                  success: false,
+                  error: 'Missing required fields: tokenA, tokenB, depositAmount'
+                });
+              }
+              
+              const shards = deploymentData.pools.filter(
+                (p: any) => p.tokenA === tokenA && p.tokenB === tokenB
+              );
+              
+              if (shards.length === 0) {
+                return res.status(404).json({
+                  success: false,
+                  error: 'No shards found for token pair'
+                });
+              }
+              
+              const recommendation = await liquidityRouter.getLiquidityRouting(
+                { tokenA: new PublicKey(tokenA), tokenB: new PublicKey(tokenB) },
+                shards,
+                depositAmount
+              );
+              
+              res.json({
+                success: true,
+                recommendation: {
+                  targetShard: recommendation.targetShard.shardId,
+                  reason: recommendation.reason,
+                  tokenAAmount: recommendation.tokenAAmount,
+                  tokenBAmount: recommendation.tokenBAmount,
+                  isSmallestShard: recommendation.isSmallestShard,
+                  currentLiquidity: recommendation.targetShard.totalLiquidityUSD,
+                }
+              });
+            } catch (error: any) {
+              res.status(500).json({ success: false, error: error.message });
+            }
+          });
+          
+          // Get fillup strategy
+          app.post('/api/liquidity/fillup', async (req, res) => {
+            try {
+              const { tokenA, tokenB, depositAmount } = req.body;
+              
+              const shards = deploymentData.pools.filter(
+                (p: any) => p.tokenA === tokenA && p.tokenB === tokenB
+              );
+              
+              const strategy = await liquidityRouter.calculateFillupStrategy(
+                { tokenA: new PublicKey(tokenA), tokenB: new PublicKey(tokenB) },
+                shards,
+                depositAmount
+              );
+              
+              res.json({ success: true, strategy });
+            } catch (error: any) {
+              res.status(500).json({ success: false, error: error.message });
+            }
+          });
+          
+          // Root endpoint
+          app.get('/', (req, res) => {
+            res.json({
+              service: 'SAMM Liquidity API',
+              version: '1.0.0',
+              endpoints: {
+                health: '/api/health',
+                distribution: '/api/liquidity/distribution/:tokenA/:tokenB',
+                route: 'POST /api/liquidity/route',
+                fillup: 'POST /api/liquidity/fillup',
+              }
+            });
+          });
+          
+          app.listen(PORT, () => {
+            console.log('═'.repeat(80));
+            console.log('🌊 SAMM LIQUIDITY API');
+            console.log('═'.repeat(80));
+            console.log(`📡 Server:     http://localhost:${PORT}`);
+            console.log(`🌐 Network:    devnet`);
+            console.log(`🔑 Program:    ${PROGRAM_ID}`);
+            console.log(`📊 Pools:      ${deploymentData.pools.length}`);
+            console.log('═'.repeat(80));
+          });
+          EOF
+          
+          # Create package.json
+          cat > deploy/liquidity-api/package.json << 'EOF'
+          {
+            "name": "samm-liquidity-api",
+            "version": "1.0.0",
+            "main": "dist/index.js",
+            "scripts": {
+              "build": "tsc",
+              "start": "node dist/index.js"
+            },
+            "dependencies": {
+              "@solana/web3.js": "^1.87.6",
+              "@solana/spl-token": "^0.3.9",
+              "express": "^4.18.2",
+              "cors": "^2.8.5",
+              "dotenv": "^16.3.1"
+            },
+            "devDependencies": {
+              "@types/express": "^4.17.20",
+              "@types/cors": "^2.8.15",
+              "@types/node": "^20.9.0",
+              "typescript": "^5.2.2"
+            }
+          }
+          EOF
+          
+          # Create tsconfig.json
+          cat > deploy/liquidity-api/tsconfig.json << 'EOF'
+          {
+            "compilerOptions": {
+              "target": "ES2020",
+              "module": "commonjs",
+              "lib": ["ES2020"],
+              "outDir": "./dist",
+              "rootDir": "./src",
+              "strict": true,
+              "esModuleInterop": true,
+              "skipLibCheck": true,
+              "forceConsistentCasingInFileNames": true,
+              "resolveJsonModule": true
+            },
+            "include": ["src/**/*"],
+            "exclude": ["node_modules"]
+          }
+          EOF
+      
+      - name: Install dependencies and build
+        working-directory: ./deploy/liquidity-api
+        run: |
+          npm install
+          npm run build
+      
+      - name: Copy deployment data
+        run: |
+          cp deployment-data/12-pools-devnet-1761849195877.json deploy/liquidity-api/deployment-data.json
+      
+      - name: Create environment file
+        run: |
+          cat > deploy/liquidity-api/.env << EOF
+          PORT=3001
+          RPC_ENDPOINT=https://api.devnet.solana.com
+          PROGRAM_ID=6QcjKRkeDfA1vQUMGc4eQUFoDTX7snoZZSA1N1SUdb4Z
+          EOF
+      
+      - name: Create PM2 ecosystem file
+        run: |
+          cat > deploy/liquidity-api/ecosystem.config.js << EOF
+          module.exports = {
+            apps: [{
+              name: 'samm-liquidity',
+              script: 'dist/index.js',
+              instances: 1,
+              autorestart: true,
+              watch: false,
+              max_memory_restart: '1G',
+              env: {
+                NODE_ENV: 'production',
+                PORT: 3001
+              }
+            }]
+          };
+          EOF
+      
+      - name: Deploy to server via rsync
+        uses: burnett01/rsync-deployments@5.2
+        with:
+          switches: -rltgoDzvO --delete
+          path: deploy/liquidity-api/
+          remote_path: /opt/samm/liquidity
+          remote_host: ${{ secrets.REMOTE_HOST || '209.38.123.139' }}
+          remote_user: ${{ secrets.REMOTE_USER || 'root' }}
+          remote_key: ${{ secrets.SSH_PRIVATE_KEY }}
+      
+      - name: Restart Liquidity Service
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.REMOTE_HOST || '209.38.123.139' }}
+          username: ${{ secrets.REMOTE_USER || 'root' }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            cd /opt/samm/liquidity
+            pm2 delete samm-liquidity || true
+            pm2 start ecosystem.config.js
+            pm2 save
+            sleep 5
+            pm2 status samm-liquidity
+            curl -f http://localhost:3001/api/health || exit 1
+            echo "✅ Liquidity API deployed successfully on port 3001"
+  
+  verify-deployment:
+    name: Verify Both APIs
+    runs-on: ubuntu-latest
+    needs: [deploy-router-api, deploy-liquidity-api]
+    
+    steps:
+      - name: Check Router API
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.REMOTE_HOST || '209.38.123.139' }}
+          username: ${{ secrets.REMOTE_USER || 'root' }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            echo "Checking Router API (Port 3000)..."
+            curl -f http://localhost:3000/api/health
+            echo ""
+            echo "Checking Liquidity API (Port 3001)..."
+            curl -f http://localhost:3001/api/health
+            echo ""
+            echo "✅ Both APIs are healthy!"
+            pm2 list
