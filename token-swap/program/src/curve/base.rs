@@ -115,7 +115,8 @@ impl SwapCurve {
         fees: &Fees,
     ) -> Option<SwapResult> {
         // debit the fee to calculate the amount swapped
-        let trade_fee = fees.trading_fee(source_amount)?;
+        // Use SAMM fees for better rate structure
+        let trade_fee = fees.trading_fee_samm(source_amount, swap_destination_amount, swap_source_amount)?;
         let owner_fee = fees.owner_trading_fee(source_amount)?;
 
         let total_fees = trade_fee.checked_add(owner_fee)?;

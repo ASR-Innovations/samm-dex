@@ -44,37 +44,73 @@ pub struct Fees {
 
 
 /// Helper function for calculating swap fee of SAMM
+/// Implements bounded-ratio polynomial: tf_SAMM(RA,RB,IA) = IA × max{rmin, β1×(IA/RA) + rmax}
+/// Adapted for input-based swaps (IA = input amount, RA = input reserve)
+/// Parameters: β1 = -1.05, rmax = 0.012 (1.2%), rmin = 0.001 (0.1%)
 pub fn calculate_fee_samm(
-    output_amount: u128,
+    input_amount: u128,
     output_reserve: u128,
     input_reserve: u128,
-    fee_numerator: u128,
-    fee_denominator: u128,
+    _fee_numerator: u128,
+    _fee_denominator: u128,
 ) -> Option<u128> {
-    if fee_numerator == 0 || output_amount == 0 {
-        Some(0)
-    } else {
-        // let tmp_amount = output_amount;
-        let max_fee_numerator = fee_numerator.checked_mul(5)?;
-        let tmp = output_amount.checked_mul(12)?.checked_mul(fee_denominator)?.checked_div(10)?.checked_div(output_reserve)?;
-        // reach the minimal fee
-        if tmp + fee_numerator > max_fee_numerator {
-            let fee = output_amount
-            .checked_mul(fee_numerator)?
-            .checked_mul(input_reserve)?
-            .checked_div(output_reserve)?
-            .checked_div(fee_denominator)?;
-            return Some(fee);
-        }
-        else {
-            let fee = output_amount
-            .checked_mul(max_fee_numerator - tmp)?
-            .checked_mul(input_reserve)?
-            .checked_div(output_reserve)?
-            .checked_div(fee_denominator)?;
-            return Some(fee);
-        }
+    if input_amount == 0 || input_reserve == 0 {
+        return Some(0);
     }
+
+    // SAMM parameters (scaled to avoid floating point)
+    // β1 = -1.05 = -105/100
+    const BETA1_NUM: i128 = -105;
+    const BETA1_DEN: i128 = 100;
+    
+    // rmin = 0.001 = 1/1000
+    const RMIN_NUM: u128 = 1;
+    const RMIN_DEN: u128 = 1000;
+    
+    // rmax = 0.012 = 12/1000
+    const RMAX_NUM: u128 = 12;
+    const RMAX_DEN: u128 = 1000;
+
+    // Calculate IA/RA ratio (scaled by 1e18 for precision)
+    const SCALE: u128 = 1_000_000_000_000_000_000; // 1e18
+    let ia_ra_ratio = input_amount
+        .checked_mul(SCALE)?
+        .checked_div(input_reserve)?;
+
+    // Calculate β1 × (IA/RA)
+    // β1 is negative, so we calculate: -1.05 × (IA/RA)
+    let beta1_term = (ia_ra_ratio as i128)
+        .checked_mul(BETA1_NUM)?
+        .checked_div(BETA1_DEN)?;
+
+    // Calculate β1 × (IA/RA) + rmax
+    // rmax = 12/1000, scaled by 1e18 = 12e18/1000
+    let rmax_scaled = RMAX_NUM
+        .checked_mul(SCALE)?
+        .checked_div(RMAX_DEN)?;
+    
+    let fee_rate_scaled = (beta1_term as i128)
+        .checked_add(rmax_scaled as i128)?;
+
+    // Calculate rmin scaled
+    let rmin_scaled = RMIN_NUM
+        .checked_mul(SCALE)?
+        .checked_div(RMIN_DEN)?;
+
+    // Take max{rmin, β1×(IA/RA) + rmax}
+    let final_fee_rate = if fee_rate_scaled < rmin_scaled as i128 {
+        rmin_scaled
+    } else {
+        fee_rate_scaled as u128
+    };
+
+    // Calculate fee: IA × fee_rate
+    // The fee_rate is a percentage, so we divide by SCALE
+    let fee = input_amount
+        .checked_mul(final_fee_rate)?
+        .checked_div(SCALE)?;
+
+    Some(fee)
 }
 
 

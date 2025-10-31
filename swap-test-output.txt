@@ -1,0 +1,59 @@
+🧪 Testing Trade (50 USDC) Across High-Liquidity Shards
+======================================================================
+
+Testing 4 USDC/SOL shards with 50 USDC swaps
+Pool sizes: 50000, 100000, 200000, 400000 USDC
+
+Testing Shard 1 (50000 USDC)...
+(node:10725) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+  ✅ 50.5727 USDC → 0.495110 SOL
+     Rate: 102.1444 USDC/SOL
+     Fee: 1.131%
+     TX: https://explorer.solana.com/tx/5Fy4Mbdhvsj7FSJEYH7fPrrSKfFahH1oXn65TZwRnoCSedynKBcD8ubQo1rAb36xAuf6BmTxRHZpfd5vX2W3ur7n?cluster=devnet
+
+Testing Shard 2 (100000 USDC)...
+  ✅ 50.5988 USDC → 0.497496 SOL
+     Rate: 101.7070 USDC/SOL
+     Fee: 1.183%
+     TX: https://explorer.solana.com/tx/5Lc1xPN46MDJvpXd5TH5XF9bHYFQaJKoYRvCGLZ5vjDoyUodkTnMRqfC2MAjhFcLXw9ehbb4tJCVddJEzBJhAERy?cluster=devnet
+
+Testing Shard 3 (200000 USDC)...
+  ✅ 50.6119 USDC → 0.498745 SOL
+     Rate: 101.4784 USDC/SOL
+     Fee: 1.209%
+     TX: https://explorer.solana.com/tx/yi4gUyt6LNvqpckBeEKdKMhESysmmzUyg3EeD6LMw3G5kbFGMxRPYF3Z3K1kVE7wbedXuQtvhv5LWW7hxTYRDMX?cluster=devnet
+
+Testing Shard 4 (400000 USDC)...
+  ✅ 50.6184 USDC → 0.499247 SOL
+     Rate: 101.3897 USDC/SOL
+     Fee: 1.222%
+     TX: https://explorer.solana.com/tx/2ycJdkH9USxs5pQ3oCGRr7jPuVWMMZQaBNTwXuPyTEf418ezcdtZRXUPPQzo9jNAn3VamMToaXjPTBtvNFa2k4KW?cluster=devnet
+
+======================================================================
+📊 RESULTS - Sorted by Shard Size
+======================================================================
+
+Shard Size → Rate → Fee % (lower rate = better)
+----------------------------------------------------------------------
+🏆 50,222.633 USDC → 102.1444 USDC/SOL → 1.131%
+   100,227.753 USDC → 101.7070 USDC/SOL → 1.183%
+   200,227.783 USDC → 101.4784 USDC/SOL → 1.209%
+   400,278.422 USDC → 101.3897 USDC/SOL → 1.222%
+
+c-smaller-better Analysis:
+  Smallest shard (50,222.633 USDC):
+    Rate: 102.1444 USDC/SOL
+    Fee: 1.131%
+
+  Largest shard (400,278.422 USDC):
+    Rate: 101.3897 USDC/SOL
+    Fee: 1.222%
+
+  ❌ Largest shard is 0.74% better
+     c-smaller-better property NOT holding
+
+  ⚠️  Rates are not strictly monotonic
+
+Router Recommendation:
+  🎯 For 10 USDC trades, use smallest shard (50,222.633 USDC)
