@@ -17,12 +17,13 @@ dotenv.config();
 // Configuration
 const PORT = parseInt(process.env.PORT || '3000');
 const RPC_ENDPOINT = process.env.RPC_ENDPOINT || 'https://api.devnet.solana.com';
-const PROGRAM_ID = process.env.PROGRAM_ID || 'SwapsVeCiPHMUAtzQWZw7RjsKjgCjhwU55QGu4U1Szw';
+const PROGRAM_ID = process.env.PROGRAM_ID || '6QcjKRkeDfA1vQUMGc4eQUFoDTX7snoZZSA1N1SUdb4Z';
 const REFRESH_INTERVAL = parseInt(process.env.REFRESH_INTERVAL || '10000');
 const C_THRESHOLD = parseFloat(process.env.C_THRESHOLD || '0.0104');
 const ENABLE_CACHE = process.env.ENABLE_CACHE === 'true';
 const CACHE_TTL = parseInt(process.env.CACHE_TTL || '30000');
 const MAX_SHARDS_PER_PAIR = parseInt(process.env.MAX_SHARDS_PER_PAIR || '100');
+const DEPLOYMENT_FILE = process.env.DEPLOYMENT_FILE;
 
 async function main() {
   console.log('='.repeat(60));
@@ -58,8 +59,18 @@ async function main() {
   setupEventListeners(routerService);
 
   // Start router service (skip initial discovery for faster startup)
-  const skipDiscovery = process.env.SKIP_INITIAL_DISCOVERY === 'true';
+  const skipDiscovery = true;
   await routerService.start(skipDiscovery);
+  
+  // Load shards from deployment file if provided
+  if (DEPLOYMENT_FILE) {
+    console.log(`Loading shards from: ${DEPLOYMENT_FILE}`);
+    const fs = await import('fs');
+    const deploymentData = JSON.parse(fs.readFileSync(DEPLOYMENT_FILE, 'utf8'));
+    
+    const loaded = await routerService.loadShardsFromDeployment(deploymentData);
+    console.log(`✓ Loaded ${loaded} shards from deployment file`);
+  }
 
   // Create Express app
   const app = express();

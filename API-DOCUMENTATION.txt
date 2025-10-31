@@ -1,0 +1,330 @@
+========================================
+SAMM DEX Router API - Complete Documentation
+========================================
+
+Base URL: http://209.38.123.139:3000
+
+========================================
+1. SERVICE INFO
+========================================
+GET /
+
+Response:
+{
+  "service": "SAMM Router Service",
+  "version": "1.0.0",
+  "status": "running",
+  "endpoints": { ... }
+}
+
+========================================
+2. HEALTH CHECK
+========================================
+GET /api/health
+
+Response:
+{
+  "status": "healthy",
+  "timestamp": 1761922755699,
+  "service": "samm-router"
+}
+
+========================================
+3. ROUTER STATISTICS
+========================================
+GET /api/stats
+
+Response:
+{
+  "success": true,
+  "data": {
+    "totalShards": 12,
+    "totalTokenPairs": 3,
+    "totalRoutes": 3,
+    "avgRoutingTime": 0.33,
+    "cacheHitRate": 0,
+    "lastUpdate": 1761922756129
+  }
+}
+
+========================================
+4. GET ALL SHARDS
+========================================
+GET /api/shards
+
+Optional Query Parameters:
+- status: "active" | "inactive"
+- minLiquidity: minimum liquidity in base units
+
+Response:
+{
+  "success": true,
+  "data": {
+    "shards": [ ... ],
+    "count": 12
+  }
+}
+
+========================================
+5. GET SHARDS FOR TOKEN PAIR
+========================================
+GET /api/shards/pair/:tokenA/:tokenB
+
+Parameters:
+- tokenA: Token A mint address
+- tokenB: Token B mint address
+
+Example:
+GET /api/shards/pair/BJYyjsX1xPbjL661mozEnU2vPf5gznbZAdGRXQh9Gufa/F7CVt32PGjVCJo7N4PS4qUzXVMBQBj3iV4qCVFdHgseu
+
+Response:
+{
+  "success": true,
+  "data": {
+    "tokenPair": {
+      "tokenA": "BJYyjsX1xPbjL661mozEnU2vPf5gznbZAdGRXQh9Gufa",
+      "tokenB": "F7CVt32PGjVCJo7N4PS4qUzXVMBQBj3iV4qCVFdHgseu"
+    },
+    "shards": [ ... ],
+    "count": 4
+  }
+}
+
+========================================
+6. ROUTE TRADE (MAIN TRADING API)
+========================================
+POST /api/route
+
+Request Body:
+{
+  "tokenA": "BJYyjsX1xPbjL661mozEnU2vPf5gznbZAdGRXQh9Gufa",  // Token A mint
+  "tokenB": "F7CVt32PGjVCJo7N4PS4qUzXVMBQBj3iV4qCVFdHgseu",  // Token B mint
+  "inputToken": "BJYyjsX1xPbjL661mozEnU2vPf5gznbZAdGRXQh9Gufa", // Which token you're swapping
+  "inputAmount": "121000000",                                   // Amount in base units
+  "trader": "HzkaW8LY5uDaDpSvEscSEcrTnngSgwAvsQZzVzCk6TvX"     // Trader wallet address
+}
+
+Response:
+{
+  "success": true,
+  "data": {
+    "shard": {
+      "id": "SaRT3ZFpAbsFUSixKgwULFURsv2Nc7xf1qUxEfQxvCJ",
+      "address": "SaRT3ZFpAbsFUSixKgwULFURsv2Nc7xf1qUxEfQxvCJ",
+      "tokenPair": { ... },
+      "reserves": {
+        "tokenA": "100000000000",
+        "tokenB": "100000000000"
+      }
+    },
+    "reason": "Selected using smallest-shard strategy...",
+    "expectedOutput": "120551996",      // Expected output in base units
+    "estimatedFee": "302500",           // Fee in base units
+    "priceImpact": 0.37025,             // Price impact as decimal (0.37 = 37%)
+    "satisfiesCThreshold": true,
+    "alternatives": []
+  }
+}
+
+Usage Example (curl):
+curl -X POST http://209.38.123.139:3000/api/route \
+  -H "Content-Type: application/json" \
+  -d '{
+    "tokenA": "BJYyjsX1xPbjL661mozEnU2vPf5gznbZAdGRXQh9Gufa",
+    "tokenB": "F7CVt32PGjVCJo7N4PS4qUzXVMBQBj3iV4qCVFdHgseu",
+    "inputToken": "BJYyjsX1xPbjL661mozEnU2vPf5gznbZAdGRXQh9Gufa",
+    "inputAmount": "121000000",
+    "trader": "HzkaW8LY5uDaDpSvEscSEcrTnngSgwAvsQZzVzCk6TvX"
+  }'
+
+Usage Example (JavaScript):
+const response = await fetch('http://209.38.123.139:3000/api/route', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    tokenA: 'BJYyjsX1xPbjL661mozEnU2vPf5gznbZAdGRXQh9Gufa',
+    tokenB: 'F7CVt32PGjVCJo7N4PS4qUzXVMBQBj3iV4qCVFdHgseu',
+    inputToken: 'BJYyjsX1xPbjL661mozEnU2vPf5gznbZAdGRXQh9Gufa',
+    inputAmount: '121000000',
+    trader: walletAddress
+  })
+});
+const data = await response.json();
+
+========================================
+7. GET SMALLEST SHARDS (LIQUIDITY ROUTING)
+========================================
+GET /api/shards/smallest/:tokenA/:tokenB/:inputToken
+
+Parameters:
+- tokenA: Token A mint address
+- tokenB: Token B mint address  
+- inputToken: Which token you're measuring (usually tokenA)
+
+Purpose: 
+Returns shards sorted by size (smallest first). Liquidity providers
+should add liquidity to the SMALLEST shard for best trader experience.
+This implements the "fillup strategy" from the SAMM paper.
+
+Example:
+GET /api/shards/smallest/BJYyjsX1xPbjL661mozEnU2vPf5gznbZAdGRXQh9Gufa/F7CVt32PGjVCJo7N4PS4qUzXVMBQBj3iV4qCVFdHgseu/BJYyjsX1xPbjL661mozEnU2vPf5gznbZAdGRXQh9Gufa
+
+Response:
+{
+  "success": true,
+  "data": {
+    "tokenPair": {
+      "tokenA": "BJYyjsX1xPbjL661mozEnU2vPf5gznbZAdGRXQh9Gufa",
+      "tokenB": "F7CVt32PGjVCJo7N4PS4qUzXVMBQBj3iV4qCVFdHgseu"
+    },
+    "inputToken": "BJYyjsX1xPbjL661mozEnU2vPf5gznbZAdGRXQh9Gufa",
+    "shards": [
+      {
+        "id": "SaRT3ZFpAbsFUSixKgwULFURsv2Nc7xf1qUxEfQxvCJ",
+        "address": "SaRT3ZFpAbsFUSixKgwULFURsv2Nc7xf1qUxEfQxvCJ",
+        "reserves": {
+          "tokenA": "100000000000",  // SMALLEST - Add liquidity here!
+          "tokenB": "100000000000"
+        }
+      },
+      {
+        "id": "7Ts15uqAYRcjgeMT1XqU14AwgGkQ9cW4TQcKLuM7ZNzM",
+        "reserves": {
+          "tokenA": "200000000000",  // Larger
+          "tokenB": "200000000000"
+        }
+      },
+      // ... more shards sorted by size
+    ],
+    "count": 4
+  }
+}
+
+Usage Example (curl):
+curl http://209.38.123.139:3000/api/shards/smallest/BJYyjsX1xPbjL661mozEnU2vPf5gznbZAdGRXQh9Gufa/F7CVt32PGjVCJo7N4PS4qUzXVMBQBj3iV4qCVFdHgseu/BJYyjsX1xPbjL661mozEnU2vPf5gznbZAdGRXQh9Gufa
+
+Usage Example (JavaScript):
+const response = await fetch(
+  `http://209.38.123.139:3000/api/shards/smallest/${tokenA}/${tokenB}/${inputToken}`
+);
+const data = await response.json();
+const smallestShard = data.data.shards[0]; // First shard is smallest
+console.log('Add liquidity to:', smallestShard.address);
+
+========================================
+TOKEN ADDRESSES (Devnet)
+========================================
+USDC: BJYyjsX1xPbjL661mozEnU2vPf5gznbZAdGRXQh9Gufa
+USDT: F7CVt32PGjVCJo7N4PS4qUzXVMBQBj3iV4qCVFdHgseu
+SOL:  7YGTPNq1Xw1AWt4BfDqd82DAvmyNLEC1RdHzJX9PDB5r
+ETH:  7K7yLbVHtvcP6zUk6KCCyedDLFuLdNu1eawvsL13LPd
+
+========================================
+TOKEN DECIMALS (IMPORTANT!)
+========================================
+USDC: 6 decimals
+USDT: 6 decimals (NOT 9!)
+SOL:  9 decimals
+ETH:  8 decimals
+
+========================================
+CALCULATING AMOUNTS
+========================================
+
+To convert human-readable to base units:
+- USDC: amount * 1e6  (e.g., 121 USDC = 121000000)
+- USDT: amount * 1e6  (e.g., 100 USDT = 100000000)
+- SOL:  amount * 1e9  (e.g., 1 SOL = 1000000000)
+- ETH:  amount * 1e8  (e.g., 0.1 ETH = 10000000)
+
+To convert base units to human-readable:
+- USDC: amount / 1e6
+- USDT: amount / 1e6
+- SOL:  amount / 1e9
+- ETH:  amount / 1e8
+
+========================================
+CALCULATING SLIPPAGE
+========================================
+
+From API response:
+expectedOutput = 120551996  // Base units
+
+For 5% slippage:
+minimumOutput = expectedOutput * 0.95
+minimumOutput = 120551996 * 0.95 = 114524396
+
+For 1% slippage:
+minimumOutput = expectedOutput * 0.99
+minimumOutput = 120551996 * 0.99 = 119346476
+
+Use minimumOutput when building swap transaction.
+
+========================================
+COMPLETE TRADING FLOW
+========================================
+
+1. Get optimal shard:
+   POST /api/route with trade details
+   
+2. Extract from response:
+   - shard.address (pool to trade with)
+   - expectedOutput (expected amount out)
+   - Calculate minimumOutput = expectedOutput * (1 - slippage)
+   
+3. Build swap transaction with:
+   - Pool address from response
+   - Input amount from request
+   - Minimum output from calculation
+   
+4. Sign and send transaction
+
+========================================
+COMPLETE LIQUIDITY PROVISION FLOW
+========================================
+
+1. Get smallest shard:
+   GET /api/shards/smallest/:tokenA/:tokenB/:inputToken
+   
+2. Extract from response:
+   - First shard in array is SMALLEST
+   - Use shard.address as pool address
+   
+3. Build deposit transaction to that pool
+
+4. Sign and send transaction
+
+This ensures liquidity is added to smallest shard,
+maintaining optimal trading conditions (fillup strategy).
+
+========================================
+ERROR HANDLING
+========================================
+
+All endpoints return:
+{
+  "success": true/false,
+  "data": { ... },      // On success
+  "error": "message"    // On failure
+}
+
+Common errors:
+- 400: Missing required fields
+- 404: Shard not found
+- 500: Internal server error
+
+========================================
+RATE LIMITING
+========================================
+
+Currently: No rate limiting
+Recommended: Implement client-side caching for shard data
+
+========================================
+SUPPORT
+========================================
+
+API Status: Production Ready
+Network: Solana Devnet
+Program ID: 6QcjKRkeDfA1vQUMGc4eQUFoDTX7snoZZSA1N1SUdb4Z
+Total Pools: 12 (4 shards × 3 pairs)
